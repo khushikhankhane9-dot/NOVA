@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova</title>
+<meta name="claude:search" content="A student productivity app with an animated starry login page, tasks, calendar, reminders, projects, study timer, flashcards, roadmaps, notes, goals, analytics and an AI chatbot. A tree on the dashboard grows as people study, and sessions become stars in a night sky that plays music. Changeable colour themes and animated scenes. Also: study planner, to-do app, Pomodoro timer, student dashboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B1120">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- Opening animation. Hides itself with CSS, so it can never block the page. -->
+<div id="intro" aria-hidden="true"><i></i><i></i><img class="emb" src="icons/emblem.webp" alt=""><img class="word" src="icons/word.webp" alt=""></div>
+
+<div id="amb" aria-hidden="true"></div>
+
+<!-- Login page -->
+<main id="auth" hidden>
+  <canvas id="warp" aria-hidden="true"></canvas>
+  <svg class="ridge" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 220V120Q150 20 300 105T600 95T900 110T1200 80V220Z" fill="#2B2A66"/><path d="M0 220V165Q200 80 400 160T800 150T1200 150V220Z" fill="#171640"/><path d="M0 220V200Q600 165 1200 198V220Z" fill="#0A0A22"/></svg>
+  <section class="auth-l">
+    <h2 class="auth-brand"><span class="emb"><img class="logo" src="icons/emblem.webp" alt=""><img class="spark" src="icons/star.webp" alt=""></span><img class="word" src="icons/word.webp" alt="Nova"></h2>
+    <p class="auth-say">Tasks, study and goals, all in one sky.</p>
+    <svg id="cons" viewBox="0 0 160 150" aria-hidden="true"><polyline id="consLine" pathLength="7" points="20,130 20,75 20,20 60,57 100,93 140,130 140,75 140,20"/><g transform="translate(20 130)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(20 75)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(20 20)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(60 57)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(100 93)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(140 130)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(140 75)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g><g transform="translate(140 20)"><circle r="11"/><path transform="scale(.62) translate(-12 -12)" d="M12 1.500C12.900 8 16 11.100 22.500 12C16 12.900 12.900 16 12 22.500C11.100 16 8 12.900 1.500 12C8 11.100 11.100 8 12 1.500Z"/></g></svg>
+    <p class="auth-hint" id="consHint">Each letter you type lights a star.</p>
+  </section>
+  <section class="auth-card">
+    <div class="seg" id="authTabs"><button type="button" data-auth="quick" id="tabQuick">Quick start</button><button type="button" data-auth="login">Log in</button><button type="button" data-auth="signup">Sign up</button></div>
+    <h1 id="authTitle">Log in</h1>
+    <p id="authNote" class="note"></p>
+    <form id="authForm">
+      <label id="rowName">Your name<input id="authName" autocomplete="name" maxlength="60"></label>
+      <label id="rowEmail">Email<input id="authEmail" type="email" autocomplete="email"></label>
+      <div id="rowPass"><label for="authPass">Password</label><div class="passbox"><input id="authPass" type="password" minlength="8" autocomplete="current-password"><button type="button" id="authEye" aria-pressed="false" aria-label="Show password">Show</button></div><p id="authCaps" class="note" hidden>Caps Lock is on.</p></div>
+      <p id="authMsg" role="status"></p>
+      <button class="primary" id="authGo">Log in</button>
+    </form>
+    <button type="button" class="link" data-auth="reset" id="authForgot">Forgot password?</button>
+  </section>
+</main>
+
+<!-- The app -->
+<div id="app" hidden>
+  <div id="scrim"></div>
+  <aside id="side">
+    <p class="brand"><span class="mark"><img class="logo" src="icons/emblem.webp" alt=""></span>Nova</p>
+    <nav id="nav" aria-label="Main"></nav>
+    <a id="miniTimer" href="#study" hidden></a>
+    <div class="side-foot">
+      <p id="demoNote" class="note" hidden>Sample data, saved only in this browser. <button class="link" data-act="clear-demo">Clear it</button></p>
+      <button class="side-btn" id="installBtn" hidden><span>Install app</span></button>
+      <button class="side-btn" data-act="settings"><span id="who"></span></button>
+      <button class="side-btn" data-act="signout"><span>Log out</span></button>
+    </div>
+  </aside>
+  <div id="mid">
+    <header class="topbar">
+      <button class="icon" id="menuBtn" aria-label="Open menu" aria-expanded="false"></button>
+      <p class="crumbs"><span>Nova</span><b id="crumb"></b></p>
+      <button id="searchBtn" data-act="search" aria-label="Search everything"></button>
+      <span id="topDate"></span>
+      <button class="icon" id="bell" data-act="bell" aria-expanded="false" aria-controls="bellBox"><span id="bellI"></span><span id="bellN" hidden></span></button>
+      <button id="avatar" data-act="settings" aria-label="Your settings"></button>
+      <div id="bellBox" hidden></div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <aside id="chat" aria-label="KIRA" hidden>
+    <div class="chat-top"><span id="kira"></span><b class="grow">KIRA</b><button class="link" data-act="chat-new">New chat</button><button class="icon" id="chatClose" data-act="chat-toggle" aria-label="Close chat"></button></div>
+    <div id="chatLog" aria-live="polite"></div>
+    <form id="chatForm"><textarea id="chatText" rows="1" maxlength="6000" placeholder="Ask anything" aria-label="Message KIRA"></textarea><button class="primary" id="chatSend" aria-label="Send"></button></form>
+    <p class="note">AI can be wrong. Check important answers.</p>
+  </aside>
+</div>
+
+<button id="fab" class="primary" data-act="chat-toggle" hidden></button>
+<dialog id="dlg"><form id="dlgForm"></form></dialog>
+<dialog id="find" aria-label="Search everything"><input id="findText" type="text" autocomplete="off" placeholder="Search, add a task, or ask KIRA" aria-label="Search, add a task, or ask KIRA"><div id="findList" role="listbox"></div></dialog>
+<dialog id="story" aria-label="Your week"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/warp.js"></script>
+<script src="js/fx-live.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/study.js"></script>
+<script src="js/roadmap.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/habits.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/reminders.js"></script>
+<script src="js/projects.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/search.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/app.js"></script>
+<script src="js/install.js"></script>
+</body>
+</html>
