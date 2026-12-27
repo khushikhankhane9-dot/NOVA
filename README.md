@@ -2,7 +2,7 @@
 
 **Live app:** https://nova-khushi.netlify.app
 
-![Nova logo](icons/icon-192.png)
+![Nova logo](icon-192.png)
 
 A student hub with a built-in assistant called KIRA: tasks, calendar, reminders, projects, study timer, flashcards, roadmaps, notes, goals, analytics, custom themes, and the KIRA chatbot. Plain HTML, CSS and JavaScript, with Supabase for accounts and data.
 
@@ -13,8 +13,8 @@ Open `index.html` in a browser. With no keys set, the login page offers Quick st
 ## Turn on accounts and cloud saving
 
 1. Create a free project at https://supabase.com.
-2. In the project, open **SQL Editor**, paste all of `supabase/schema.sql`, and run it.
-3. Copy the project URL and the **publishable** key from the project's API settings into `js/config.js`.
+2. In the project, open **SQL Editor**, paste all of `schema.sql`, and run it.
+3. Copy the project URL and the **publishable** key from the project's API settings into `config.js`.
 4. In the **Authentication** URL settings, set the Site URL to your website's address and add the same address to the redirect list. Confirmation and password-reset emails link back to it.
 5. Open the site and create an account.
 
@@ -34,7 +34,7 @@ Do this after accounts work. The chatbot runs as a Supabase Edge Function, so yo
 
 1. Create a Gemini API key in Google AI Studio (https://aistudio.google.com).
 2. In Supabase, open **Edge Functions > Secrets** and add `GEMINI_API_KEY` with that key.
-3. Create an Edge Function named exactly `khushi-ai`, paste in `supabase/functions/khushi-ai/index.ts`, and deploy it (deploy it again if you set it up before). Leave JWT verification on.
+3. Create an Edge Function named exactly `khushi-ai`, paste in `index.ts`, and deploy it (deploy it again if you set it up before). Leave JWT verification on.
 4. Log in to your site and send a message.
 
 It uses `gemini-3.5-flash-lite`. To change the model, add a secret named `GEMINI_MODEL`. The free tier has request limits, and Google may use free-tier messages to improve its products, so don't send anything private.
@@ -43,7 +43,7 @@ Each message also sends the assistant your name, task and event titles with date
 
 ## Updating from an earlier version
 
-Replace the files, keep your own `js/config.js`, and run `supabase/schema.sql` again. It adds the new tables and keeps your data.
+Replace the files, keep your own `config.js`, and run `schema.sql` again. It adds the new tables and keeps your data.
 
 ## Put it online
 
@@ -58,28 +58,28 @@ Once the site is online at an https address, open it and use **Install app** in 
 | File | What it does |
 |---|---|
 | `index.html` | Login screen, sidebar and page area |
-| `css/style.css` | All styling; colours are at the top |
-| `js/config.js` | Your Supabase URL and key |
-| `js/store.js` | Loading and saving, sample data, date helpers |
-| `js/ui.js` | Icons, pop-up form, messages |
-| `js/dashboard.js`, `tasks.js`, `calendar.js`, `study.js`, `sky.js`, `roadmap.js`, `notes.js`, `habits.js` | One file per page |
-| `js/theme.js` | Ready-made and custom themes |
-| `js/planner.js` | Plan my day, revision plans, quick-add text like "viva tomorrow 5pm" |
-| `js/chat.js` | KIRA chat |
-| `js/fx-live.js` | KIRA's face, pointer effects, counting numbers, clickable scene |
-| `js/warp.js` | The star field on the login page |
-| `js/fx.js` | Animations that need code: star bursts, page entrances, theme spread |
-| `js/scene.js`, `sound.js` | The dashboard scene and tree, study sounds and star music |
-| `js/reminders.js`, `projects.js`, `goals.js`, `cards.js`, `analytics.js`, `search.js` | Reminders and bell, work space, goals and letters, flashcards, analytics and weekly story, Ctrl+K search |
-| `supabase/functions/khushi-ai/index.ts` | The server side of the chatbot |
-| `js/app.js` | Page switching, clicks, login |
-| `supabase/schema.sql` | Tables and security rules |
+| `style.css` | All styling; colours are at the top |
+| `config.js` | Your Supabase URL and key |
+| `store.js` | Loading and saving, sample data, date helpers |
+| `ui.js` | Icons, pop-up form, messages |
+| `dashboard.js`, `tasks.js`, `calendar.js`, `study.js`, `sky.js`, `roadmap.js`, `notes.js`, `habits.js` | One file per page |
+| `theme.js` | Ready-made and custom themes |
+| `planner.js` | Plan my day, revision plans, quick-add text like "viva tomorrow 5pm" |
+| `chat.js` | KIRA chat |
+| `fx-live.js` | KIRA's face, pointer effects, counting numbers, clickable scene |
+| `warp.js` | The star field on the login page |
+| `fx.js` | Animations that need code: star bursts, page entrances, theme spread |
+| `scene.js`, `sound.js` | The dashboard scene and tree, study sounds and star music |
+| `reminders.js`, `projects.js`, `goals.js`, `cards.js`, `analytics.js`, `search.js` | Reminders and bell, work space, goals and letters, flashcards, analytics and weekly story, Ctrl+K search |
+| `index.ts` | The server side of the chatbot |
+| `app.js` | Page switching, clicks, login |
+| `schema.sql` | Tables and security rules |
 
 ## Add another module
 
-1. Write a file such as `js/goals.js` with an object that has a `render()` method, like the other pages.
+1. Write a file such as `goals.js` with an object that has a `render()` method, like the other pages.
 2. Add its `<script>` tag in `index.html`, before `app.js`.
-3. Add one line to `PAGES` in `js/app.js`.
+3. Add one line to `PAGES` in `app.js`.
 4. If it saves data, add a table and its security rule to `schema.sql`, add its name to `TABLES` in `store.js`.
 
 ## Good to know
