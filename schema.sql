@@ -129,6 +129,23 @@ create table if not exists public.decks (
 alter table public.tasks add column if not exists project_id uuid;
 alter table public.profiles add column if not exists theme jsonb;
 
+-- Repeating tasks, and reminders that skip weekends.
+alter table public.tasks add column if not exists repeat text not null default 'none';
+alter table public.tasks drop constraint if exists tasks_repeat_check;
+alter table public.tasks add constraint tasks_repeat_check check (repeat in ('none','daily','weekdays','weekly','monthly'));
+alter table public.reminders drop constraint if exists reminders_repeat_check;
+alter table public.reminders add constraint reminders_repeat_check check (repeat in ('none','daily','weekdays','weekly','monthly'));
+
+-- KIRA messages used per person per day. Only the function below can touch it.
+create table if not exists public.kira_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day     date not null,
+  used    int  not null default 0,
+  primary key (user_id, day)
+);
+alter table public.kira_usage enable row level security;
+revoke all on public.kira_usage from anon, authenticated;
+
 create index if not exists notes_user    on public.notes (user_id);
 create index if not exists roadmaps_user on public.roadmaps (user_id);
 create index if not exists habits_user   on public.habits (user_id);
@@ -217,3 +234,38 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ---------- KIRA's daily limit ----------
+-- Counts one message and returns how many are left today, or -1 when the limit is reached.
+-- To change the limit, edit 30 and run this file again. The day starts at midnight in India.
+
+create or replace function public.use_kira()
+returns int language plpgsql security definer set search_path = '' as $$
+declare
+  daily_limit constant int := 30;
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  n int;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  delete from public.kira_usage where user_id = auth.uid() and day < today;
+  insert into public.kira_usage as k (user_id, day, used) values (auth.uid(), today, 1)
+  on conflict (user_id, day) do update set used = k.used + 1 where k.used < daily_limit
+  returning k.used into n;
+  return case when n is null then -1 else daily_limit - n end;
+end;
+$$;
+revoke execute on function public.use_kira() from public, anon;
+grant execute on function public.use_kira() to authenticated;
+
+-- ---------- Delete my account ----------
+-- Removes the signed-in person's own login. Everything they saved goes with it.
+
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

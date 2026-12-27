@@ -2,6 +2,7 @@
 
 const CATEGORIES = ['College', 'Personal', 'Projects', 'Coding', 'Work', 'Other'];
 const PRIORITIES = ['High', 'Medium', 'Low'];
+const TASK_REPEATS = [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Monday to Friday'], ['weekly', 'Every week'], ['monthly', 'Every month']];
 const STATUSES = [['todo', 'To do'], ['doing', 'In progress'], ['done', 'Completed']];
 
 const Tasks = {
@@ -66,7 +67,7 @@ const Tasks = {
     return `<span class="meta">${done && t.completed_at ? `<span>Completed ${fmtDay(ymd(new Date(t.completed_at)), { day: 'numeric', month: 'short' })}</span>`
       : t.due_date ? `<span class="${late ? 'late' : ''}">${whenText(t.due_date)}${t.due_time ? `, ${fmtTime(t.due_time)}` : ''}</span>` : ''}
       <span>${esc(DB.projects.find(p => p.id === t.project_id)?.title || t.category)}</span>${done ? '' : `<span class="${esc(t.priority)}">${esc(t.priority)} priority</span>`}
-      ${subs.length ? `<span>${subs.filter(x => x.done).length} of ${subs.length} steps</span>` : ''}</span>`;
+      ${!done && this.repeats(t) ? `<span>${TASK_REPEATS.find(r => r[0] === t.repeat)?.[1] || ''}</span>` : ''}${subs.length ? `<span>${subs.filter(x => x.done).length} of ${subs.length} steps</span>` : ''}</span>`;
   },
 
   row(t) {
@@ -78,15 +79,26 @@ const Tasks = {
   async setStatus(id, status, away) {
     const t = DB.tasks.find(x => x.id === id);
     if (!t || t.status === status) return;
+    if (status === 'done' && this.repeats(t)) { await Promise.all([this.finish(t), away]); return App.render(); }
     // Saving starts at once; only the redraw waits for the row to slide away.
     await Promise.all([attempt(() => Store.save('tasks', { ...t, status, completed_at: status === 'done' ? new Date().toISOString() : null })), away]);
     App.render();
   },
 
+  repeats: t => !!t.due_date && !!t.repeat && t.repeat !== 'none',
+  // A repeating task leaves a finished copy in the history and moves on to its next date.
+  async finish(t) {
+    const copy = { ...t, id: crypto.randomUUID(), repeat: 'none', status: 'done', completed_at: new Date().toISOString() };
+    const next = { ...t, status: 'todo', completed_at: null, due_date: Planner.next(t.due_date, t.repeat), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
+    if (!await attempt(async () => { await Store.save('tasks', next); await Store.save('tasks', copy); })) return false;
+    toast(`Done! Next: ${whenText(next.due_date)}`, 'Undo', async () => { await attempt(async () => { await Store.save('tasks', t); await Store.remove('tasks', copy.id); }); App.render(); });
+    return true;
+  },
+
   async quickAdd(title) {
     if (!title.trim()) return;
     const p = Planner.parse(title.trim().slice(0, 200));
-    if (await attempt(() => Store.save('tasks', this.blank(p)))) toast(`Added for ${whenText(p.due_date).replace(/^To/, 'to')}${p.due_time ? `, ${fmtTime(p.due_time)}` : ''}`);
+    if (await attempt(() => Store.save('tasks', this.blank(p)))) toast(`Added for ${whenText(p.due_date).replace(/^To/, 'to')}${p.due_time ? `, ${fmtTime(p.due_time)}` : ''}${p.repeat ? `, ${TASK_REPEATS.find(r => r[0] === p.repeat)[1].toLowerCase()}` : ''}`);
     App.render();
   },
 
@@ -104,7 +116,8 @@ const Tasks = {
         <label>Time (optional)<input type="time" name="due_time" id="fTime" value="${esc((t.due_time || '').slice(0, 5))}"></label>
         <label>Category<select name="category" id="fCat">${options(CATEGORIES, t.category)}</select></label>
         <label>Priority<select name="priority" id="fPri">${options(PRIORITIES, t.priority)}</select></label></div>
-        <label>Status<select name="status" id="fStat">${options(STATUSES, t.status)}</select></label>
+        <div class="two"><label>Status<select name="status" id="fStat">${options(STATUSES, t.status)}</select></label>
+        <label>Repeat<select name="repeat" id="fRep">${options(TASK_REPEATS, t.repeat || 'none')}</select></label></div>
         ${DB.projects.length ? `<label>Project<select name="project_id" id="fProj">${options([['', 'None'], ...DB.projects.map(p => [p.id, p.title])], t.project_id || '')}</select></label>` : ''}
         <div><p class="note" style="margin-bottom:6px">Steps</p><div id="subList"></div>
         <div class="row" style="flex-wrap:nowrap"><input id="subNew" maxlength="200" placeholder="Add a step" aria-label="Add a step"><button type="button" id="subAdd">Add</button></div></div>
@@ -113,12 +126,16 @@ const Tasks = {
       onSave: async v => {
         if (!v.title.trim()) return 'Give the task a name.';
         if (v.due_time && !v.due_date) return 'Choose a date to go with that time.';
+        if (v.repeat !== 'none' && !v.due_date) return 'Choose a due date, so Nova knows when to repeat it.';
         addSub();
-        await Store.save('tasks', {
+        const finishing = v.status === 'done' && t.status !== 'done' && v.repeat !== 'none';
+        const saved = await Store.save('tasks', {
           ...t, title: v.title.trim(), description: v.description, category: v.category, priority: v.priority, status: v.status, project_id: v.project_id === undefined ? t.project_id ?? null : v.project_id || null,
           due_date: v.due_date || null, due_time: v.due_time || null, subtasks: subs,
-          completed_at: v.status === 'done' ? t.completed_at || new Date().toISOString() : null
+          ...(v.repeat !== 'none' || t.repeat ? { repeat: v.repeat } : {}), ...(finishing ? { status: 'todo' } : {}),
+          completed_at: v.status === 'done' && !finishing ? t.completed_at || new Date().toISOString() : null
         });
+        if (finishing) await this.finish(saved);
       }
     });
     const draw = () => {

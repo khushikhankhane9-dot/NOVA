@@ -1,6 +1,6 @@
 # Nova
 
-**Live app:** https://nova-khushi.netlify.app
+**Live app:** https://khushikhankhane9-dot.github.io/NOVA/
 
 ![Nova logo](icon-192.png)
 
@@ -84,6 +84,9 @@ Once the site is online at an https address, open it and use **Install app** in 
 
 ## Good to know
 
+- Each person gets 30 KIRA messages a day. Change the number in `schema.sql`.
+- Finishing a repeating task keeps a completed copy and moves the task to its next date.
+- On a phone, hold a task for a moment to drag it.
 - Reminders and alerts appear while the site is open in a tab. Alerts when it is closed need a server-side sender, which is not built yet.
 - Sealed letters are hidden by the app until their date. They are not encrypted.
 - All sounds are generated in the browser, so there are no audio files or licences.
@@ -93,4 +96,4 @@ Once the site is online at an https address, open it and use **Install app** in 
 
 ## Not built yet
 
-Reminders when the site is closed, team projects, resource library, and repeating tasks.
+Reminders when the site is closed, team projects and a resource library.

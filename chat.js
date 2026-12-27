@@ -4,11 +4,11 @@
 
 const AI_RULES = `You are KIRA, the friendly assistant inside Nova, a student planner. Answer any question: studies, coding, planning, everyday things. Be clear and warm, keep it short unless asked for depth, and reply in the language the student writes in. For homework, teach the steps. Never claim you saved or changed anything: the student must press a button first.
 When it would help to add something to the app, end your reply with one line that starts with ACTIONS: followed by a JSON array on the same line. Use it only when asked for or clearly useful. Allowed items:
-{"type":"add_task","title":"","date":"YYYY-MM-DD or null","time":"HH:MM or null","category":"College|Personal|Projects|Coding|Work|Other","priority":"High|Medium|Low","steps":["..."]}
+{"type":"add_task","title":"","date":"YYYY-MM-DD or null","time":"HH:MM or null","category":"College|Personal|Projects|Coding|Work|Other","priority":"High|Medium|Low","repeat":"none|daily|weekdays|weekly|monthly","steps":["..."]}
 {"type":"add_event","title":"","kind":"Class|Exam|Assignment|Study|Personal","date":"YYYY-MM-DD","start":"HH:MM or null","end":"HH:MM or null"}
 {"type":"add_note","title":"","body":""}
 {"type":"add_roadmap","title":"","topics":[{"title":"","level":"Beginner|Intermediate|Advanced"}]}
-{"type":"add_reminder","title":"","date":"YYYY-MM-DD","time":"HH:MM","repeat":"none|daily|weekly|monthly"}
+{"type":"add_reminder","title":"","date":"YYYY-MM-DD","time":"HH:MM","repeat":"none|daily|weekdays|weekly|monthly"}
 {"type":"add_project","title":"","date":"YYYY-MM-DD or null","milestones":["..."],"tasks":[{"title":"","date":"YYYY-MM-DD or null"}]}
 {"type":"add_goal","title":"","period":"Weekly|Monthly|Yearly","metric":"minutes|sessions|tasks|manual","target":600}
 {"type":"add_deck","title":"","cards":[{"q":"","a":""}]}
@@ -89,7 +89,7 @@ const Chat = {
     const date = /^\d{4}-\d\d-\d\d$/.test(a.date) && ymd(toDate(a.date)) === a.date ? a.date : null;
     const time = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null, pick = (v, list, d) => list.includes(v) ? v : d;
     switch (a.type) {
-      case 'add_task': return title && { type: a.type, title, date, time: date && time(a.time), category: pick(a.category, CATEGORIES, 'College'), priority: pick(a.priority, PRIORITIES, 'Medium'), steps: (Array.isArray(a.steps) ? a.steps : []).slice(0, 20).map(s => str(s, 200)).filter(Boolean) };
+      case 'add_task': return title && { type: a.type, title, date, time: date && time(a.time), category: pick(a.category, CATEGORIES, 'College'), priority: pick(a.priority, PRIORITIES, 'Medium'), repeat: date ? pick(a.repeat, TASK_REPEATS.map(r => r[0]), 'none') : 'none', steps: (Array.isArray(a.steps) ? a.steps : []).slice(0, 20).map(s => str(s, 200)).filter(Boolean) };
       case 'add_event': { const start = time(a.start), end = time(a.end); return title && date && { type: a.type, title, date, kind: pick(a.kind, Object.keys(KINDS), 'Study'), start, end: start && end > start ? end : null }; }
       case 'add_note': return title && { type: a.type, title, body: str(a.body, 20000) };
       case 'add_roadmap': { const topics = (Array.isArray(a.topics) ? a.topics : []).slice(0, 60).map(t => ({ title: str(t?.title, 120), level: pick(t?.level, LEVELS, 'Beginner'), done: false })).filter(t => t.title); return title && topics.length && { type: a.type, title, topics }; }
@@ -104,14 +104,14 @@ const Chat = {
   },
   describe(a) {
     const when = a.date ? whenText(a.date) + (a.start || a.time ? `, ${fmtTime(a.start || a.time)}${a.end ? ` to ${fmtTime(a.end)}` : ''}` : '') : '';
-    return { add_task: ['Add', a.title, `Task${when ? ' · ' + when : ''}${a.steps?.length ? ` · ${a.steps.length} step${a.steps.length === 1 ? "" : "s"}` : ''}`], add_event: ['Add', a.title, `${a.kind} · ${when}`], add_note: ['Add', a.title, 'Note'], add_reminder: ['Add', a.title, `Reminder · ${when}${a.repeat === 'none' ? '' : `, ${a.repeat}`}`], add_goal: ['Add', a.title, `${a.period} goal`], add_deck: ['Add', a.title, `Flashcards · ${a.cards?.length} card${a.cards?.length === 1 ? '' : 's'}`],
+    return { add_task: ['Add', a.title, `Task${when ? ' · ' + when : ''}${a.repeat && a.repeat !== 'none' ? `, ${TASK_REPEATS.find(r => r[0] === a.repeat)[1].toLowerCase()}` : ''}${a.steps?.length ? ` · ${a.steps.length} step${a.steps.length === 1 ? "" : "s"}` : ''}`], add_event: ['Add', a.title, `${a.kind} · ${when}`], add_note: ['Add', a.title, 'Note'], add_reminder: ['Add', a.title, `Reminder · ${when}${a.repeat === 'none' ? '' : `, ${a.repeat}`}`], add_goal: ['Add', a.title, `${a.period} goal`], add_deck: ['Add', a.title, `Flashcards · ${a.cards?.length} card${a.cards?.length === 1 ? '' : 's'}`],
       add_project: ['Add', a.title, `Project · ${a.milestones?.length} milestones, ${a.tasks?.length} tasks`],
       add_roadmap: ['Add', a.title, `Roadmap · ${a.topics?.length} topic${a.topics?.length === 1 ? "" : "s"}`], complete_task: ['Mark done', a.title, 'Task'], set_theme: ['Use', a.name, 'Theme'] }[a.type];
   },
   async run(a) {
     if (a.done) return true;
     const ok = await attempt(async () => {
-      if (a.type === 'add_task') await Store.save('tasks', Tasks.blank({ title: a.title, due_date: a.date, due_time: a.time, category: a.category, priority: a.priority, subtasks: a.steps.map(text => ({ text, done: false })) }));
+      if (a.type === 'add_task') await Store.save('tasks', Tasks.blank({ title: a.title, due_date: a.date, due_time: a.time, category: a.category, priority: a.priority, ...(a.repeat && a.repeat !== 'none' ? { repeat: a.repeat } : {}), subtasks: a.steps.map(text => ({ text, done: false })) }));
       if (a.type === 'add_event') await Store.save('events', { title: a.title, kind: a.kind, event_date: a.date, start_time: a.start, end_time: a.end, notes: '' });
       if (a.type === 'add_note') await Store.save('notes', { title: a.title, body: a.body, pinned: false, updated_at: new Date().toISOString() });
       if (a.type === 'add_roadmap') await Store.save('roadmaps', { title: a.title, topics: a.topics });
@@ -123,7 +123,7 @@ const Chat = {
         await Store.save('projects', { id: a.id, title: a.title, due_date: a.date, milestones: a.milestones.map(title => ({ title, done: false })), notes: '', links: [] });
         for (const t of a.tasks) { t.id ||= crypto.randomUUID(); await Store.save('tasks', Tasks.blank({ id: t.id, title: t.title, due_date: t.date, category: 'Projects', project_id: a.id })); }
       }
-      if (a.type === 'complete_task') { const t = DB.tasks.find(x => x.id === a.id); if (t) await Store.save('tasks', { ...t, status: 'done', completed_at: new Date().toISOString() }); }
+      if (a.type === 'complete_task') { const t = DB.tasks.find(x => x.id === a.id); if (t && Tasks.repeats(t)) { if (!await Tasks.finish(t)) throw new Error('try again'); } else if (t) await Store.save('tasks', { ...t, status: 'done', completed_at: new Date().toISOString() }); }
       if (a.type === 'set_theme') await Theme.use(a);
     });
     a.done = ok;

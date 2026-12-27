@@ -3,22 +3,38 @@
 const Planner = {
   DAYS: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
 
+  // The next date of something that repeats, after both its own date and today.
+  // A monthly 31st falls back to the last day of shorter months.
+  next(date, repeat) {
+    const s = toDate(date), last = date > ymd() ? date : ymd(); let d, i = 0;
+    do {
+      i++;
+      if (repeat === 'monthly') { d = new Date(s.getFullYear(), s.getMonth() + i, 1); d.setDate(Math.min(s.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+      else { d = new Date(s); d.setDate(s.getDate() + i * (repeat === 'weekly' ? 7 : 1)); }
+    } while (ymd(d) <= last || (repeat === 'weekdays' && d.getDay() % 6 === 0));
+    return ymd(d);
+  },
+
   // Pulls a date, time and "!" for high priority out of a quick note. The rest is the title.
   parse(text) {
-    let s = ` ${text} `, due_date = null, due_time = null, priority = 'Medium';
+    let s = ` ${text} `, due_date = null, due_time = null, priority = 'Medium', repeat;
     const take = (re, fn) => { const m = s.match(re); if (m && fn(m) !== false) s = s.replace(m[0], ' '); };
     take(/\s(?:at\s+|by\s+)?(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)(?=\s)/i, m => {
       const h = +m[1], min = +(m[2] || 0);
       if (h < 1 || h > 12 || min > 59) return false;
       due_time = `${String(h % 12 + (m[3].toLowerCase() === 'pm' ? 12 : 0)).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
     });
+    take(/\s(?:every|each)\s+(day|weekday|week|month)(?=\s)/i, m => { repeat = { day: 'daily', weekday: 'weekdays', week: 'weekly', month: 'monthly' }[m[1].toLowerCase()]; });
+    if (!repeat) take(/\s(?:every|each)\s+(?=(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\s)/i, () => { repeat = 'weekly'; });
+    if (!repeat) take(/\s(daily|weekly|monthly)\s*$/i, m => { repeat = m[1].toLowerCase(); });
     take(/\s(?:by\s+|on\s+)?(day after tomorrow|today|tonight|tomorrow|tmrw)(?=\s)/i, m => { due_date = addDays(ymd(), { today: 0, tonight: 0, 'day after tomorrow': 2 }[m[1].toLowerCase()] ?? 1); });
     if (!due_date) take(/\s(?:by\s+|on\s+|next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?=\s)/i, m => {
       due_date = addDays(ymd(), (this.DAYS.indexOf(m[1].toLowerCase()) - new Date().getDay() + 7) % 7 || 7);
     });
     take(/\s!+(?=\s)/, () => { priority = 'High'; });
+    if (repeat === 'weekdays' && !due_date && new Date().getDay() % 6 === 0) due_date = this.next(ymd(), 'weekdays');
     const title = s.replace(/\s+/g, ' ').trim();
-    return title ? { title, due_date: due_date || ymd(), due_time, priority } : { title: text.trim(), due_date: ymd(), due_time: null, priority: 'Medium' };
+    return title ? { title, due_date: due_date || ymd(), due_time, priority, ...(repeat ? { repeat } : {}) } : { title: text.trim(), due_date: ymd(), due_time: null, priority: 'Medium' };
   },
 
   mins: t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; },

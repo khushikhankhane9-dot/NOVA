@@ -64,11 +64,43 @@ const App = {
       title: 'Settings',
       body: `<label>Your name<input name="name" id="sName" maxlength="60" required value="${esc(DB.profile.name)}"></label>
         <label>Daily study goal, in minutes<input name="goal" id="sGoal" type="number" min="5" max="960" required value="${DB.profile.daily_goal_minutes}"></label>
-        <label>Animations<select name="motion" id="sMotion">${options([['on', 'On'], ['off', 'Off']], document.body.classList.contains('calm') ? 'off' : 'on')}</select></label>`,
+        <label>Animations<select name="motion" id="sMotion">${options([['on', 'On'], ['off', 'Off']], document.body.classList.contains('calm') ? 'off' : 'on')}</select></label>
+        <p class="row"><button type="button" class="link" data-act="privacy">Privacy</button><button type="button" class="link danger" data-act="delete-account">${Store.demo ? 'Erase everything in this browser' : 'Delete my account'}</button></p>`,
       onSave: async v => {
         if (!v.name.trim()) return 'Enter your name.';
         Fx.set(v.motion === 'on');
         await Store.saveProfile({ name: v.name.trim(), daily_goal_minutes: Math.round(+v.goal) });
+      }
+    });
+  },
+
+  privacy() {
+    openForm({
+      title: 'Privacy', save: 'OK', onSave: async () => {},
+      body: `<div class="legal"><h3>What Nova saves</h3><p>Your name, your email, and what you add: tasks, events, notes, reminders, goals, habits, flashcards, projects, letters and study sessions.</p>
+        <h3>Where it is</h3><p>In a Supabase database in Ireland. Supabase also handles logins and keeps your password in scrambled form, so nobody can read it. Quick start without an account keeps everything in your browser instead.</p>
+        <h3>Who can see it</h3><p>Other users can’t. The person who runs Nova manages the database and could technically open it, so don’t store passwords or very private things here.</p>
+        <h3>KIRA</h3><p>When you message KIRA, your message goes to Google Gemini, along with your name, titles and dates from your planner, and your study time. A note’s text is sent only when you press Summarise, Quiz me or Make flashcards. Google may use these messages to improve its products, and people may read them, so keep private things out of the chat.</p>
+        <h3>On your device</h3><p>Your theme, timer and recent KIRA chats stay in this browser. Nova has no ads and no tracking. Fonts and one code library load from Google and jsDelivr, which can see your internet address, as can the website’s host.</p>
+        <h3>Leaving</h3><p>Settings > Delete my account erases your account and everything in it straight away. Backups at Supabase, if any, expire later.</p>
+        <h3>Questions</h3><p>Ask on <a href="https://github.com/khushikhankhane9-dot/NOVA/issues" target="_blank" rel="noopener noreferrer">Nova’s GitHub page</a>. It is public, so leave out personal details.</p></div>`
+    });
+  },
+
+  // Asks for the word DELETE first, because this can't be undone.
+  deleteAccount() {
+    openForm({
+      title: Store.demo ? 'Erase everything?' : 'Delete your account?', save: Store.demo ? 'Erase everything' : 'Delete forever',
+      body: `<p>This erases ${Store.demo ? 'everything Nova saved in this browser' : 'your account and all your tasks, notes and study history'}. It can’t be undone.</p><label>Type DELETE to confirm<input name="word" id="delWord" autocomplete="off" autocapitalize="characters"></label>`,
+      onSave: async v => {
+        if (v.word.trim().toUpperCase() !== 'DELETE') return 'Type DELETE to confirm.';
+        const id = Store.user?.id || 'demo';
+        clearTimeout(Notes.timer); Notes.dirty = null;
+        if (!Store.demo) { const { error } = await Store.sb.rpc('delete_my_account'); if (error) throw error; }
+        ['khushi-chat-' + id, 'khushi-timer', 'khushi-fired', 'nova-in', ...(Store.demo ? ['khushi-demo'] : [])].forEach(k => local.set(k, null));
+        if (Store.demo) App.close();
+        else { await Store.sb.auth.signOut({ scope: 'local' }); if (App.ready) App.close(); }
+        $('authName').value = ''; $('authMsg').textContent = Store.demo ? 'Everything was erased.' : 'Your account was deleted.';
       }
     });
   }
@@ -154,6 +186,8 @@ const ACTIONS = {
   'theme-del': async d => { await Theme.use(Theme.now, Theme.saved().filter((_, i) => i !== +d.i)); Theme.render(); },
   'theme-random': (d, b = $('avatar')) => Fx.spread(b, async () => { await Theme.use(Theme.random()); App.render(); }),
   'settings': () => App.settings(),
+  'privacy': () => { $('dlg').close(); App.privacy(); },
+  'delete-account': () => { $('dlg').close(); App.deleteAccount(); },
   'clear-demo': () => {
     const before = Object.fromEntries(TABLES.map(t => [t, DB[t]]));
     Store.clearDemo(); App.render();
@@ -215,6 +249,47 @@ document.addEventListener('drop', e => {
   z.dataset.drop ? Tasks.setStatus(drag.id, z.dataset.drop) : Calendar.moveTo(drag.table, drag.id, z.dataset.dropday);
 });
 document.addEventListener('dragend', () => { drag = null; clearOver(); });
+
+// The same by touch: hold a task for a moment to pick it up, then move your finger.
+const hold = { timer: 0, el: null, ghost: null, x: 0, y: 0 };
+const zoneAt = (x, y) => zone({ target: document.elementFromPoint(x, y) || document.body });
+const letGo = () => { clearTimeout(hold.timer); cancelAnimationFrame(hold.raf); hold.ghost?.remove(); if (hold.el?.hasAttribute('draggable')) hold.el.draggable = true; hold.el?.classList.remove('lifted'); hold.el = hold.ghost = drag = null; clearOver(); };
+const follow = () => {   // near the top or bottom edge, the page scrolls along
+  if (!hold.ghost) return;
+  hold.ghost.style.transform = `translate(${hold.x - hold.dx}px,${hold.y - hold.dy}px) rotate(2deg)`;
+  const edge = hold.y < 90 ? -9 : hold.y > innerHeight - 90 ? 9 : 0;
+  if (edge) scrollBy(0, edge);
+  clearOver(); zoneAt(hold.x, hold.y)?.classList.add('over');
+  hold.raf = requestAnimationFrame(follow);
+};
+document.addEventListener('touchstart', e => {
+  if (hold.el) return letGo();
+  const d = e.touches.length === 1 && !e.target.closest('select,input') && e.target.closest('[data-drag]');
+  if (!d || !document.querySelector('[data-drop],[data-dropday]')) return;
+  if (d.draggable) d.draggable = false;                 // the browser's own drag would get in the way
+  Object.assign(hold, { el: d, x: e.touches[0].clientX, y: e.touches[0].clientY });
+  hold.timer = setTimeout(() => {
+    const r = d.getBoundingClientRect(), g = d.cloneNode(true);
+    g.removeAttribute('data-drag'); g.className += ' ghost'; g.style.width = Math.max(r.width, 90) + 'px'; g.setAttribute('aria-hidden', 'true');
+    Object.assign(hold, { ghost: g, dx: hold.x - r.left, dy: hold.y - r.top });
+    drag = { table: d.dataset.drag, id: d.dataset.id };
+    d.classList.add('lifted'); document.body.append(g); navigator.vibrate?.(15); follow();
+  }, 380);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!hold.el) return;
+  const { clientX: x, clientY: y } = e.touches[0];
+  if (!hold.ghost) { if (Math.hypot(x - hold.x, y - hold.y) > 9) letGo(); return; }   // it's a scroll, not a drag
+  e.preventDefault(); hold.x = x; hold.y = y;
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  const z = hold.ghost && zoneAt(hold.x, hold.y), d = drag;
+  if (hold.ghost) e.preventDefault();                   // so letting go doesn't also open the task
+  letGo();
+  if (z) z.dataset.drop ? Tasks.setStatus(d.id, z.dataset.drop) : Calendar.moveTo(d.table, d.id, z.dataset.dropday);
+}, { passive: false });
+document.addEventListener('touchcancel', letGo);
+document.addEventListener('contextmenu', e => { if (hold.el) e.preventDefault(); });
 
 // Keep the greeting and the "now" line current, without interrupting typing.
 setInterval(() => { if (App.ready && App.page() === 'dashboard' && !$('dlg').open && !$('quickText')?.value && document.activeElement?.id !== 'quickText') App.render(); }, 60000);

@@ -18,7 +18,7 @@ const Calendar = {
   chip: i => `<button data-fk="c${i.id}" class="chip ${i.type === 'task' ? 'tk' : ''} ${i.done ? 'dn' : ''}" style="--c:${i.color || ''}" draggable="true" data-drag="${i.type === 'task' ? 'tasks' : 'events'}" data-act="${i.type}-edit" data-id="${i.id}" title="${esc(i.title)}">${esc(i.title)}</button>`,
 
   agenda(items) {
-    return items.map(i => `<button class="ag ${i.type === 'task' ? 'tk' : ''}" style="--c:${i.color || ''}" data-act="${i.type}-edit" data-id="${i.id}"><span>${esc(i.title)}
+    return items.map(i => `<button class="ag ${i.type === 'task' ? 'tk' : ''}" data-drag="${i.type === 'task' ? 'tasks' : 'events'}" style="--c:${i.color || ''}" data-act="${i.type}-edit" data-id="${i.id}"><span>${esc(i.title)}
       <small>${i.start ? fmtTime(i.start) + (i.end ? ` to ${fmtTime(i.end)}` : '') : 'Any time'} · ${esc(i.done ? 'Task completed' : i.sub)}</small>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</span></button>`).join('')
       || '<p class="empty">Nothing planned.</p>';
   },

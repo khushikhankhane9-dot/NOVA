@@ -1,6 +1,6 @@
 // Reminders and the bell. Alerts fire while Nova is open in a tab, even in the background.
 
-const REPEATS = [['none', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
+const REPEATS = [['none', 'Once'], ['daily', 'Daily'], ['weekdays', 'Monday to Friday'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
 const Reminders = {
   sort: (a, b) => new Date(a.remind_at) - new Date(b.remind_at),
   due: () => DB.reminders.filter(r => !r.done && new Date(r.remind_at) <= new Date()).sort(Reminders.sort),
@@ -13,7 +13,7 @@ const Reminders = {
       i++;
       if (r.repeat === 'monthly') { d = new Date(s.getFullYear(), s.getMonth() + i, 1, s.getHours(), s.getMinutes()); d.setDate(Math.min(s.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
       else { d = new Date(s); d.setDate(s.getDate() + i * (r.repeat === 'weekly' ? 7 : 1)); }
-    } while (d <= new Date());
+    } while (d <= new Date() || (r.repeat === 'weekdays' && d.getDay() % 6 === 0));
     return d.toISOString();
   },
   async done(id) {
@@ -60,7 +60,7 @@ const Reminders = {
   },
   row(r) {
     const late = !r.done && new Date(r.remind_at) <= new Date();
-    return `<div class="rem" data-fk="${r.id}"><span class="grow"><b>${esc(r.title)}</b><small class="${late ? 'late' : 'dim'}">${this.when(r)}${r.repeat === 'none' ? '' : `, ${r.repeat}`}</small></span>
+    return `<div class="rem" data-fk="${r.id}"><span class="grow"><b>${esc(r.title)}</b><small class="${late ? 'late' : 'dim'}">${this.when(r)}${r.repeat === 'none' ? '' : `, ${REPEATS.find(x => x[0] === r.repeat)?.[1].toLowerCase()}`}</small></span>
       ${r.done ? '' : `${late ? `<button data-act="rem-snooze" data-id="${r.id}">Snooze</button>` : ''}<button data-act="rem-done" data-id="${r.id}">Done</button>`}<button class="icon" data-act="rem-del" data-id="${r.id}" aria-label="Delete ${esc(r.title)}">${icon('trash')}</button></div>`;
   },
   render() {
@@ -77,8 +77,8 @@ const Reminders = {
       if (!p.title) return;
       const n = new Date(), at = toDate(p.due_date), [h, m] = (p.due_time || (p.due_date === ymd() ? Planner.time(Math.min(1439, n.getHours() * 60 + n.getMinutes() + 60)) : '09:00')).split(':');
       at.setHours(h, m);
-      if (at <= n) at.setDate(at.getDate() + 1);
-      if (await attempt(() => Store.save('reminders', { title: p.title, remind_at: at.toISOString(), repeat: 'none', done: false }))) toast(`I’ll remind you ${this.when({ remind_at: at }).replace(/^To/, 'to')}`);
+      if (at <= n) p.repeat && p.repeat !== 'daily' ? at.setTime(new Date(this.next({ remind_at: at, repeat: p.repeat }))) : at.setDate(at.getDate() + 1);
+      if (await attempt(() => Store.save('reminders', { title: p.title, remind_at: at.toISOString(), repeat: p.repeat || 'none', done: false }))) toast(`I’ll remind you ${this.when({ remind_at: at }).replace(/^To/, 'to')}`);
       App.render(); $('remText')?.focus();
     };
   },
